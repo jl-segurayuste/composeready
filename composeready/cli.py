@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from . import __version__
 from .checks import bind_mounts, gpu, ports
 from .compose import find_compose_file, iter_services, load_compose, project_env
 from .finding import Finding
@@ -36,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
             "(rutas de bind-mount, puertos libres, GPU) antes de levantarlo."
         ),
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "path",
         nargs="?",
