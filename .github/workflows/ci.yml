@@ -28,7 +28,7 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
       - name: Tests (pytest)
-        run: pytest -q
+        run: pytest -q --cov
 
   smoke-test:
     runs-on: ubuntu-latest
