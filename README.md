@@ -1,5 +1,9 @@
 # composeready
 
+[![CI](https://github.com/jl-segurayuste/composeready/actions/workflows/ci.yml/badge.svg)](https://github.com/jl-segurayuste/composeready/actions/workflows/ci.yml)
+[![Python 3.11–3.15](https://img.shields.io/badge/python-3.11%20%E2%80%93%203.15-blue.svg)](https://github.com/jl-segurayuste/composeready/blob/main/pyproject.toml)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green.svg)](https://github.com/jl-segurayuste/composeready/blob/main/LICENSE)
+
 Comprueba si el host real cumple lo que un `docker-compose.yml` asume,
 **antes** de lanzar `docker compose up` — no después, cuando el error ya
 salió confuso y a medias.
@@ -23,14 +27,16 @@ en el que se ejecuta, sin arrancar ningún contenedor.
 
 ## Así se ve
 
-![Salida de composeready sobre un proyecto de ejemplo](docs/img/demo.svg)
+![Salida de composeready sobre un proyecto de ejemplo](https://raw.githubusercontent.com/jl-segurayuste/composeready/main/docs/img/demo.svg)
 
 <sub>Ejecución real sobre un `compose.yaml` cuyo puerto ya está ocupado, con carpetas que no existen y que pide una GPU que el equipo no tiene (todos los datos son ficticios).</sub>
 
 ## Instalación
 
+Todavía no está publicado en PyPI, así que se instala directamente desde GitHub:
+
 ```bash
-pip install composeready
+pip install git+https://github.com/jl-segurayuste/composeready.git
 ```
 
 ## Uso
