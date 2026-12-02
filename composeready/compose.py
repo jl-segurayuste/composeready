@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -20,14 +21,14 @@ def resolve_env(text: str, env: dict[str, str] | None = None) -> str:
     Si una variable no está definida y no tiene default, se deja el texto
     literal tal cual (mejor un falso negativo aislado que reventar aquí).
     """
-    env = os.environ if env is None else env
+    values: Mapping[str, str] = os.environ if env is None else env
 
     def _sub(m: re.Match[str]) -> str:
         name = m.group("name") or m.group("bare")
         default = m.group("default")
         # ${VAR:-x} usa x también si VAR está vacía; ${VAR-x}, solo si no existe
-        if name in env and not (m.group("colon") and default is not None and env[name] == ""):
-            return env[name]
+        if name in values and not (m.group("colon") and default is not None and values[name] == ""):
+            return values[name]
         return default if default is not None else m.group(0)
 
     return _VAR_RE.sub(_sub, text)
