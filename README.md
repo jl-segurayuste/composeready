@@ -1,5 +1,6 @@
 # composeready
 
+[![PyPI](https://img.shields.io/pypi/v/composeready.svg)](https://pypi.org/project/composeready/)
 [![CI](https://github.com/jl-segurayuste/composeready/actions/workflows/ci.yml/badge.svg)](https://github.com/jl-segurayuste/composeready/actions/workflows/ci.yml)
 [![Python 3.11–3.15](https://img.shields.io/badge/python-3.11%20%E2%80%93%203.15-blue.svg)](https://github.com/jl-segurayuste/composeready/blob/main/pyproject.toml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green.svg)](https://github.com/jl-segurayuste/composeready/blob/main/LICENSE)
@@ -33,10 +34,10 @@ en el que se ejecuta, sin arrancar ningún contenedor.
 
 ## Instalación
 
-Todavía no está publicado en PyPI, así que se instala directamente desde GitHub:
-
 ```bash
-pip install git+https://github.com/jl-segurayuste/composeready.git
+pipx install composeready    # recomendado para herramientas de línea de comandos
+# o bien
+pip install composeready
 ```
 
 ## Uso
