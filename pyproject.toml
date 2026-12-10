@@ -40,7 +40,7 @@ dev = [
 Homepage = "https://github.com/jl-segurayuste/composeready"
 Source = "https://github.com/jl-segurayuste/composeready"
 Issues = "https://github.com/jl-segurayuste/composeready/issues"
-Changelog = "https://github.com/jl-segurayuste/composeready/releases"
+Changelog = "https://github.com/jl-segurayuste/composeready/blob/main/CHANGELOG.md"
 
 [project.scripts]
 composeready = "composeready.cli:main"
