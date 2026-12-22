@@ -11,7 +11,7 @@ from typing import Any
 import yaml
 
 _VAR_RE = re.compile(
-    r"\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?:(?P<colon>:)?-(?P<default>[^}]*))?\}|\$(?P<bare>[A-Za-z_][A-Za-z0-9_]*)"
+    r"(?P<escaped>\$\$)|\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?:(?P<colon>:)?-(?P<default>[^}]*))?\}|\$(?P<bare>[A-Za-z_][A-Za-z0-9_]*)"
 )
 
 
@@ -24,6 +24,8 @@ def resolve_env(text: str, env: dict[str, str] | None = None) -> str:
     values: Mapping[str, str] = os.environ if env is None else env
 
     def _sub(m: re.Match[str]) -> str:
+        if m.group("escaped"):
+            return "$"  # `$$` es un `$` literal
         name = m.group("name") or m.group("bare")
         default = m.group("default")
         # ${VAR:-x} usa x también si VAR está vacía; ${VAR-x}, solo si no existe
@@ -63,9 +65,13 @@ def project_env(compose_dir: Path) -> dict[str, str]:
 
 
 def load_compose(path: Path) -> dict[str, Any]:
-    data = yaml.safe_load(path.read_text(errors="replace"))
-    if not isinstance(data, dict):
-        return {}
+    """Lanza ValueError si no es un compose: antes un fichero vacío o de otra cosa salía como «listo»."""
+    try:
+        data = yaml.safe_load(path.read_text(errors="replace"))
+    except RecursionError:
+        raise ValueError("demasiados niveles de anidamiento") from None
+    if not isinstance(data, dict) or not (isinstance(data.get("services"), dict) or data.get("include")):
+        raise ValueError("no tiene ningún servicio (falta la sección `services`)")
     return data
 
 

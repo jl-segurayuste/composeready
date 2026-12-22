@@ -35,18 +35,14 @@ def test_ignores_container_only_port():
 
 
 def test_ignores_udp():
-    port = _free_port()
     holder = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    holder.bind(("0.0.0.0", port))
+    holder.bind(("0.0.0.0", 0))
+    port = holder.getsockname()[1]
     try:
         findings = check("web", {"ports": [f"{port}:80/udp"]})
         assert findings == []
     finally:
         holder.close()
-
-
-def test_ignores_port_ranges():
-    assert check("web", {"ports": ["8080-8090:80-90"]}) == []
 
 
 def test_long_form():

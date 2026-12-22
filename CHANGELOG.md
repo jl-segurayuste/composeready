@@ -7,6 +7,22 @@ release en GitHub; desde la 0.1.4, también su paquete en PyPI. Las versiones an
 
 ## [Sin publicar]
 
+### Añadido
+- Check `file`: avisa si falta un `env_file`, o el fichero de un `secret` o `config` que usa el servicio.
+- Rangos de puertos (`8080-8090:80-90`), IP concreta (`127.0.0.1:8080:80`, que antes se comprobaba en
+  todas las IP) y dos servicios del compose que publican el mismo puerto.
+- `--json`: resultado para otras herramientas.
+
+### Corregido
+- Un fichero vacío o que no es un compose salía como «listo». Ahora sale con código 2.
+- Un puerto fuera de rango (`99999:80`) o un tipo inesperado terminaban con una traza de Python.
+- Un puerto con una conexión recién cerrada (TIME_WAIT) contaba como ocupado.
+- `$$` se trata como un `$` literal, igual que en Compose.
+
+### Seguridad
+- Los nombres y textos de ficheros ajenos se escapan al mostrarlos: podían llevar secuencias que
+  borran líneas de la terminal y esconder un hallazgo.
+
 ### Interno
 - CI: comprobación de tipos con mypy y cobertura mínima en todos los jobs de tests.
 

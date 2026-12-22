@@ -28,7 +28,8 @@ def _requests_gpu(service: dict[str, Any]) -> bool:
     if service.get("gpus"):
         return True
     # Dispositivos CDI: `devices: [nvidia.com/gpu=all]`, en forma corta o larga.
-    for dev in service.get("devices") or []:
+    service_devices = service.get("devices")
+    for dev in service_devices if isinstance(service_devices, list) else []:
         if _is_cdi_gpu(dev) or (isinstance(dev, dict) and _is_cdi_gpu(dev.get("source"))):
             return True
 

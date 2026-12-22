@@ -1,3 +1,5 @@
+import pytest
+
 from composeready.compose import find_compose_file, iter_services, load_compose, resolve_env
 
 
@@ -45,7 +47,8 @@ def test_find_compose_file_missing(tmp_path):
 def test_load_compose_non_dict_yaml(tmp_path):
     f = tmp_path / "weird.yml"
     f.write_text("- just\n- a\n- list\n")
-    assert load_compose(f) == {}
+    with pytest.raises(ValueError):
+        load_compose(f)
 
 
 def test_resolve_env_colon_default_with_empty_value():

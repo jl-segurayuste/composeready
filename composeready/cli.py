@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import yaml
 
 from . import __version__
-from .checks import bind_mounts, gpu, ports
+from .checks import bind_mounts, files, gpu, ports
 from .compose import find_compose_file, iter_services, load_compose, project_env
 from .finding import Finding
+from .terminal import printable
 
 
 def run(compose_path: Path, skip: set[str]) -> list[Finding]:
@@ -17,12 +20,15 @@ def run(compose_path: Path, skip: set[str]) -> list[Finding]:
     compose_dir = compose_path.parent
     env = project_env(compose_dir)
     findings: list[Finding] = []
+    used: dict[int, list[tuple[str, str]]] = {}
 
     for name, service in iter_services(data):
         if "bind_mount" not in skip:
             findings.extend(bind_mounts.check(name, service, compose_dir, env))
         if "port" not in skip:
-            findings.extend(ports.check(name, service, env))
+            findings.extend(ports.check(name, service, env, used))
+        if "file" not in skip:
+            findings.extend(files.check(name, service, compose_dir, env, data))
         if "gpu" not in skip:
             findings.extend(gpu.check(name, service))
 
@@ -34,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="composeready",
         description=(
             "Comprueba si el host real cumple lo que un docker-compose asume "
-            "(rutas de bind-mount, puertos libres, GPU) antes de levantarlo."
+            "(rutas de bind-mount, puertos libres, ficheros, GPU) antes de levantarlo."
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -47,10 +53,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skip",
         action="append",
-        choices=["bind_mount", "port", "gpu"],
+        choices=["bind_mount", "port", "gpu", "file"],
         default=[],
         help="Check a omitir (repetible)",
     )
+    parser.add_argument("--json", action="store_true", help="Resultado en JSON, para otras herramientas")
     return parser
 
 
@@ -65,10 +72,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         findings = run(compose_path, set(args.skip))
-    except (OSError, yaml.YAMLError) as exc:
+    except (OSError, ValueError, yaml.YAMLError) as exc:
         # 2 y no 1: 1 significa «el host no cumple»; un compose ilegible es otra cosa.
-        print(f"composeready: no se pudo leer {compose_path}: {exc}", file=sys.stderr)
+        print(printable(f"composeready: no se pudo leer {compose_path}: {exc}"), file=sys.stderr)
         return 2
+
+    if args.json:
+        print(json.dumps([asdict(f) for f in findings], ensure_ascii=False, indent=2))
+        return 1 if findings else 0
 
     if not findings:
         print(f"composeready: {compose_path} — listo, el host cumple lo que asume.")

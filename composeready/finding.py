@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .terminal import printable
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -15,4 +17,5 @@ class Finding:
     detail: str
 
     def format(self) -> str:
-        return f"[{self.check}] servicio '{self.service}': {self.message}\n    {self.detail}"
+        return (f"[{self.check}] servicio '{printable(str(self.service))}': {printable(self.message)}\n"
+                f"    {printable(self.detail)}")

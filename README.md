@@ -45,15 +45,14 @@ pip install composeready
 ```bash
 composeready                        # busca docker-compose.yml en el directorio actual
 composeready ruta/al/compose.yml    # o un fichero concreto
-composeready --skip gpu .           # omite un check (bind_mount, port, gpu)
+composeready --skip gpu .           # omite un check (bind_mount, port, gpu, file)
+composeready --json .               # resultado para otras herramientas
 ```
 
 Sale con código 1 si encuentra algo, 0 si el host está listo.
 
 ## Qué NO comprueba (a propósito)
 
-- Rangos de puertos (`8080-8090:80-90`) — poco frecuentes, mucho parseo
-  extra para el valor que aportan.
 - UDP — un simple `bind()` no dice de forma fiable si un puerto UDP está
   realmente en uso.
 - Que la GPU *funcione* de verdad (versión de CUDA, memoria libre...) —

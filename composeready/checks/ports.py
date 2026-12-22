@@ -1,93 +1,107 @@
-"""Comprueba que los puertos publicados no estén ya ocupados en el host.
+"""Comprueba que los puertos publicados estén libres en el host.
 
 Solo TCP — UDP no se puede comprobar de forma fiable con un simple bind
 (muchos servicios UDP no mantienen el socket abierto entre paquetes).
-Rangos de puertos (`8080-8090:80-90`) se ignoran deliberadamente: son
-poco frecuentes y añaden bastante complejidad de parseo para el valor que
-aportan.
+También avisa si dos servicios del mismo compose publican el mismo puerto.
 """
 
 from __future__ import annotations
 
+import errno
+import re
 import socket
 from typing import Any
 
 from ..compose import resolve_env
 from ..finding import Finding
 
+_ANY = {"", "0.0.0.0", "::", "*"}
+_PORTS = re.compile(r"(\d+)(?:-(\d+))?")
 
-def _short_form_host_port(entry: str) -> int | None:
-    body = entry.split("/")[0]  # descarta "/udp", "/tcp"
-    if "-" in body:
-        return None  # rango, no soportado
-    parts = body.split(":")
-    if len(parts) == 1:
-        return None  # solo puerto de contenedor, no se publica nada
-    host_part = parts[-2]
-    try:
-        return int(host_part)
-    except ValueError:
+
+def _expand(text: str) -> range | None:
+    """«8080» u «8080-8090»; None si no es un puerto o un rango."""
+    match = _PORTS.fullmatch(text)
+    if match is None:
         return None
+    first = int(match[1])
+    return range(first, int(match[2] or first) + 1)
 
 
-def _is_port_taken(port: int) -> bool | None:
-    """True si está ocupado, False si está libre, None si no se pudo determinar."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
+def _short_form(entry: str) -> tuple[str, range] | None:
+    """(IP, puertos del host) de `[IP:]HOST:CONTENEDOR`; None si no se publica un puerto fijo."""
+    host, sep, _container = entry.split("/")[0].rpartition(":")
+    if not sep:
+        return None  # solo puerto de contenedor: Docker elige uno libre
+    ip, _sep, published = host.rpartition(":")
+    ports = _expand(published)
+    return None if ports is None else (ip.strip("[]"), ports)
+
+
+def _port_problem(ip: str, port: int) -> str | None:
+    """Por qué no se podría publicar el puerto; None si está libre o no se pudo determinar."""
+    if not 1 <= port <= 65535:
+        return f"el puerto {port} no es válido (de 1 a 65535)"
+    address = "0.0.0.0" if ip in _ANY else ip
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    where = f"{port}/tcp" if ip in _ANY else f"{port}/tcp ({ip})"
     try:
-        sock.bind(("0.0.0.0", port))
-    except PermissionError:
-        return None
-    except OSError:
-        return True
-    else:
-        return False
-    finally:
-        sock.close()
+        with socket.socket(family, socket.SOCK_STREAM) as sock:
+            # Como hace Docker: sin esto, una conexión recién cerrada (TIME_WAIT) contaba como ocupado
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind((address, port))
+    except OSError as exc:
+        if exc.errno == errno.EADDRINUSE:
+            return f"el puerto {where} ya está ocupado en este host"
+        if exc.errno == errno.EADDRNOTAVAIL:
+            return f"la IP {ip} no es de este host, no se puede publicar ahí el puerto {port}"
+    return None
 
 
-def check(service_name: str, service: dict[str, Any], env: dict[str, str] | None = None) -> list[Finding]:
-    findings: list[Finding] = []
+def published_ports(service: dict[str, Any], env: dict[str, str] | None = None) -> list[tuple[str, int]]:
+    """(IP, puerto) TCP que publica el servicio."""
     ports = service.get("ports")
-    if not isinstance(ports, list):
-        return findings
-
-    for entry in ports:
-        host_port: int | None = None
-        protocol = "tcp"
-
+    found: list[tuple[str, int]] = []
+    for entry in ports if isinstance(ports, list) else []:
+        parsed: tuple[str, range] | None = None
         if isinstance(entry, str):
-            # "${WEB_PORT:-8080}:80": sin resolver, el "-" del valor por defecto parecía un rango
-            # y el puerto no se comprobaba
+            # "${WEB_PORT:-8080}:80": hay que resolver antes de buscar rangos, por el "-"
             entry = resolve_env(entry, env)
-            host_port = _short_form_host_port(entry)
-            if "/udp" in entry:
-                protocol = "udp"
-        elif isinstance(entry, int):
-            host_port = None  # forma corta "80" sin publicar, nada que comprobar
-        elif isinstance(entry, dict):
-            published = entry.get("published")
-            if isinstance(published, str):
-                published = resolve_env(published, env)
-            protocol = entry.get("protocol", "tcp")
-            if published is not None:
-                try:
-                    host_port = int(published)
-                except (TypeError, ValueError):
-                    host_port = None
+            if not entry.endswith("/udp"):
+                parsed = _short_form(entry)
+        elif isinstance(entry, dict) and entry.get("protocol", "tcp") == "tcp":
+            expanded = _expand(resolve_env(str(entry.get("published")), env))
+            if expanded is not None:
+                parsed = (resolve_env(str(entry.get("host_ip") or ""), env), expanded)
+                target = entry.get("target")
+                if len(expanded) > 1 and isinstance(target, int):
+                    continue  # un puerto de contenedor y un rango: Docker coge uno libre del rango
+        if parsed is not None and len(parsed[1]) <= 65535:
+            found.extend((parsed[0], port) for port in parsed[1])
+    return found
 
-        if host_port is None or protocol != "tcp":
-            continue
 
-        taken = _is_port_taken(host_port)
-        if taken:
-            findings.append(
-                Finding(
-                    check="port",
-                    service=service_name,
-                    message=f"el puerto {host_port}/tcp ya está ocupado en este host",
-                    detail="algo (otro contenedor, otro servicio) ya lo tiene enlazado",
-                )
-            )
-
+def check(
+    service_name: str,
+    service: dict[str, Any],
+    env: dict[str, str] | None = None,
+    used: dict[int, list[tuple[str, str]]] | None = None,
+) -> list[Finding]:
+    """`used`: puertos ya vistos en otros servicios del compose, para detectar choques entre ellos."""
+    findings: list[Finding] = []
+    for ip, port in published_ports(service, env):
+        problem = _port_problem(ip, port)
+        detail = "algo (otro contenedor, otro servicio) ya lo tiene enlazado"
+        if problem is not None and "ocupado" not in problem:
+            detail = "docker compose fallará al arrancar el servicio"
+        if problem is None and used is not None:
+            for other_ip, other in used.get(port, []):
+                if ip == other_ip or ip in _ANY or other_ip in _ANY:
+                    problem = f"el puerto {port}/tcp también lo publica el servicio '{other}'"
+                    detail = "los dos no pueden arrancar a la vez (salvo que sean de perfiles distintos)"
+                    break
+        if used is not None:
+            used.setdefault(port, []).append((ip, service_name))
+        if problem is not None:
+            findings.append(Finding(check="port", service=service_name, message=problem, detail=detail))
     return findings
