@@ -5,7 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 release en GitHub; desde la 0.1.4, también su paquete en PyPI. Las versiones anteriores a la
 0.1.2 no tienen etiqueta: se publicaron solo en la rama principal.
 
-## [Sin publicar]
+## [0.2.0] — 2026-12-22
 
 ### Añadido
 - Check `file`: avisa si falta un `env_file`, o el fichero de un `secret` o `config` que usa el servicio.
@@ -66,7 +66,7 @@ release en GitHub; desde la 0.1.4, también su paquete en PyPI. Las versiones an
 - Primera versión: comprueba si el host cumple lo que un `docker-compose.yml` da por hecho
   (rutas de bind-mount, puertos libres, GPU y runtime de NVIDIA) antes de `docker compose up`.
 
-[Sin publicar]: https://github.com/jl-segurayuste/composeready/compare/v0.1.4...HEAD
+[0.2.0]: https://github.com/jl-segurayuste/composeready/releases/tag/v0.2.0
 [0.1.4]: https://github.com/jl-segurayuste/composeready/releases/tag/v0.1.4
 [0.1.3]: https://github.com/jl-segurayuste/composeready/releases/tag/v0.1.3
 [0.1.2]: https://github.com/jl-segurayuste/composeready/releases/tag/v0.1.2
